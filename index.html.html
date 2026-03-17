@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Forging Force Calculator — Slab Method</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════
+   TOKENS
+═══════════════════════════════════ */
+:root {
+  --acc:        #1a4fcf;
+  --acc-light:  #e8eeff;
+  --acc-dark:   #0f2f8a;
+  --danger:     #c0392b;
+  --ok:         #1a6b3c;
+
+  --txt:        #0d1117;
+  --txt-2:      #3a4255;
+  --txt-3:      #6b7490;
+
+  --bg:         #ffffff;
+  --surface:    #f5f7fa;
+  --surface-2:  #eef0f5;
+  --border:     #d4d8e2;
+  --border-2:   #b0b8cc;
+
+  --shadow-sm:  0 1px 4px rgba(0,0,0,.06);
+  --shadow:     0 2px 12px rgba(0,0,0,.09);
+  --shadow-lg:  0 6px 32px rgba(0,0,0,.11);
+
+  --radius:     6px;
+}
+
+/* ═══════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: clamp(15px, 1.55vw, 22px); }
+body {
+  background: var(--surface);
+  color: var(--txt);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+/* ═══════════════════════════════════
+   PAGE HEADER
+═══════════════════════════════════ */
+.page-header {
+  background: var(--txt);
+  color: #fff;
+  padding: 2.2rem 2rem 1.8rem;
+  text-align: center;
+}
+.page-header h1 {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+.page-header .sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .52rem;
+  color: rgba(255,255,255,.5);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  margin-top: .5rem;
+}
+.acc-bar {
+  height: 4px;
+  background: linear-gradient(90deg, transparent 0%, var(--acc) 20%, var(--acc) 80%, transparent 100%);
+  margin-top: 0;
+}
+
+/* ═══════════════════════════════════
+   CONTENT COLUMN  (max 1000px)
+═══════════════════════════════════ */
+.col {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 3rem 2rem 5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2.8rem;
+}
+
+/* ═══════════════════════════════════
+   STEP CARD
+═══════════════════════════════════ */
+.card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+/* Step header stripe */
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 1.6rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.step-num {
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  background: var(--acc);
+  color: #fff;
+  font-size: .6rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.card-head h2 {
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--txt-2);
+}
+.card-head .desc {
+  margin-left: auto;
+  font-size: .5rem;
+  color: var(--txt-3);
+  font-style: italic;
+}
+
+.card-body { padding: 1.8rem 1.6rem; }
+
+/* ═══════════════════════════════════
+   STEP 1 — IDENTITY  (horizontal)
+═══════════════════════════════════ */
+.identity-row {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+}
+.identity-row .name-input {
+  flex: 1;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  color: var(--txt);
+  font-family: 'Inter', sans-serif;
+  font-size: .85rem;
+  font-weight: 700;
+  padding: .65rem 1rem;
+  border-radius: var(--radius);
+  outline: none;
+  transition: border-color .18s, box-shadow .18s;
+}
+.identity-row .name-input:focus {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px rgba(26,79,207,.12);
+}
+.color-btn {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform .15s, box-shadow .15s;
+}
+.color-btn:hover { transform: scale(1.12); box-shadow: 0 0 0 3px var(--acc-light); }
+
+/* ═══════════════════════════════════
+   PARAM GRID — 2-col default
+═══════════════════════════════════ */
+.param-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.2rem;
+}
+.param-grid.two-col { grid-template-columns: repeat(2, 1fr); }
+
+/* ── Responsive breakpoints ── */
+
+/* Tablet: 600px – 860px → keep 2 columns, tighten padding */
+@media (max-width: 860px) {
+  .col                 { padding: 2rem 1.2rem 4rem; }
+  .eq-grid             { grid-template-columns: 1fr; }
+  .card-head           { flex-wrap: wrap; gap: .6rem; }
+  .card-head .desc     { margin-left: 0; width: 100%; }
+}
+
+/* Mobile: below 600px → single column */
+@media (max-width: 600px) {
+  html                 { font-size: 18px; }
+  .param-grid          { grid-template-columns: 1fr; }
+  .param-grid.two-col  { grid-template-columns: 1fr; }
+  .col                 { padding: 1.4rem .9rem 3rem; gap: 1.8rem; }
+  .card-body           { padding: 1.2rem 1rem; }
+  .card-head           { padding: .9rem 1rem; }
+  .identity-row        { flex-wrap: wrap; }
+  .identity-row .name-input { min-width: 0; width: 100%; }
+  .chart-controls      { flex-direction: column; align-items: flex-start; }
+  .sl-row              { flex-wrap: wrap; }
+  .sread               { min-width: unset; text-align: left; width: 100%; }
+  .citem               { flex-wrap: wrap; gap: .6rem; }
+  .citem-btns          { flex-wrap: wrap; }
+  .export-bar          { flex-direction: column; align-items: flex-start; }
+  .page-header h1      { font-size: 1.2rem; }
+}
+
+.field { display: flex; flex-direction: column; gap: .4rem; }
+.field label {
+  font-size: .52rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+}
+.field label em { color: var(--acc); font-style: normal; font-family: 'JetBrains Mono', monospace; margin-left: .2rem; }
+.iw {
+  display: flex;
+  align-items: stretch;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  transition: border-color .18s, box-shadow .18s;
+  overflow: hidden;
+}
+.iw:focus-within {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px rgba(26,79,207,.1);
+}
+.iw input {
+  flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--txt);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .75rem;
+  font-weight: 600;
+  padding: .55rem .6rem;
+  min-width: 0;
+}
+.iw input::-webkit-outer-spin-button,
+.iw input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.iw input[readonly] { background: var(--surface-2); color: var(--acc); cursor: default; }
+.ut {
+  padding: 0 .45rem;
+  min-width: 2.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .46rem;
+  font-weight: 600;
+  color: var(--txt-3);
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  white-space: nowrap;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════
+   STEP 4 — EQUATIONS REFERENCE
+═══════════════════════════════════ */
+.eq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.2rem;
+}
+.eq-block {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--acc);
+  border-radius: var(--radius);
+  padding: 1.2rem 1.4rem;
+}
+.eq-block .eq-title {
+  font-size: .52rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--acc);
+  margin-bottom: .7rem;
+}
+.eq-block .eq-body {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .6rem;
+  color: var(--txt-2);
+  line-height: 2;
+}
+.eq-block .eq-body b { color: var(--acc); font-weight: 700; }
+.eq-note {
+  grid-column: 1 / -1;
+  background: var(--acc-light);
+  border-radius: var(--radius);
+  padding: .9rem 1.2rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .55rem;
+  color: var(--acc-dark);
+  line-height: 1.9;
+  border-left: 4px solid var(--acc);
+}
+
+/* ═══════════════════════════════════
+   ADD BUTTON
+═══════════════════════════════════ */
+.add-btn-wrap { display: flex; justify-content: center; }
+.add-btn {
+  background: var(--acc);
+  color: #fff;
+  border: none;
+  padding: 1rem 3.5rem;
+  font-family: 'Inter', sans-serif;
+  font-size: .8rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  border-radius: var(--radius);
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: background .15s, transform .1s, box-shadow .15s;
+}
+.add-btn:hover { background: var(--acc-dark); box-shadow: var(--shadow-lg); }
+.add-btn:active { transform: scale(.98); }
+
+/* ═══════════════════════════════════
+   CASE LIST (Step 5)
+═══════════════════════════════════ */
+.case-list { display: flex; flex-direction: column; gap: .7rem; }
+.no-cases {
+  padding: 1.8rem;
+  text-align: center;
+  font-size: .58rem;
+  color: var(--txt-3);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+}
+.citem {
+  background: var(--bg);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.3rem;
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  transition: border-color .2s, box-shadow .2s;
+  box-shadow: var(--shadow-sm);
+}
+.citem.active-case { border-color: var(--acc); box-shadow: 0 0 0 3px var(--acc-light); }
+.citem .cb { width: .75rem; height: .75rem; border-radius: 50%; flex-shrink: 0; }
+.citem-info { flex: 1; min-width: 0; }
+.citem .cn { font-size: .65rem; font-weight: 700; color: var(--txt); }
+.citem .cv { font-family: 'JetBrains Mono', monospace; font-size: .46rem; color: var(--txt-3); margin-top: .1rem; }
+.citem-btns { display: flex; gap: .4rem; flex-shrink: 0; }
+.cbtn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--txt-3);
+  padding: .25rem .65rem;
+  font-family: 'Inter', sans-serif;
+  font-size: .48rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all .18s;
+  white-space: nowrap;
+}
+.cbtn:hover             { border-color: var(--acc); color: var(--acc); background: var(--acc-light); }
+.cbtn.e-png             { border-color: rgba(26,107,60,.4); color: var(--ok); }
+.cbtn.e-png:hover       { background: rgba(26,107,60,.07); }
+.cbtn.e-csv             { border-color: rgba(26,79,207,.4); color: var(--acc); }
+.cbtn.e-csv:hover       { background: var(--acc-light); }
+.cbtn.del               { border-color: rgba(192,57,43,.3); color: rgba(192,57,43,.6); }
+.cbtn.del:hover         { border-color: var(--danger); color: var(--danger); background: rgba(192,57,43,.07); }
+
+/* ═══════════════════════════════════
+   RESULTS TABLE (Step 6)
+═══════════════════════════════════ */
+.tbl-wrap { overflow-x: auto; }
+.sumtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .52rem;
+  white-space: nowrap;
+}
+.sumtable th {
+  background: var(--surface);
+  color: var(--txt-3);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  padding: .65rem .9rem;
+  border-bottom: 2px solid var(--border);
+  text-align: right;
+}
+.sumtable th:first-child { text-align: left; }
+.sumtable td {
+  padding: .7rem .9rem;
+  text-align: right;
+  border-bottom: 1px solid var(--surface-2);
+  color: var(--txt-2);
+  font-size: .54rem;
+}
+.sumtable td:first-child { text-align: left; font-weight: 700; color: var(--txt); }
+.sumtable tbody tr:hover td { background: var(--acc-light); }
+.sumtable .hi { color: var(--acc); font-weight: 800; font-size: .62rem; }
+
+/* ═══════════════════════════════════
+   DIVIDER LABEL
+═══════════════════════════════════ */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--txt-3);
+  font-size: .52rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.divider::before, .divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ═══════════════════════════════════
+   CHARTS  (Step 7 & 8)
+═══════════════════════════════════ */
+.chart-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.chart-label {
+  font-size: .6rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--txt-2);
+}
+.ctrl-row { display: flex; gap: .5rem; flex-wrap: wrap; }
+.ctrl {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  color: var(--txt-3);
+  padding: .38rem .9rem;
+  font-family: 'Inter', sans-serif;
+  font-size: .5rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all .18s;
+}
+.ctrl:hover            { border-color: var(--acc); color: var(--acc); background: var(--acc-light); }
+.ctrl.on               { background: var(--acc); border-color: var(--acc); color: #fff; }
+
+.cbox {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.4rem;
+  height: 380px;
+  position: relative;
+  box-shadow: var(--shadow-sm);
+}
+.pbox {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.4rem;
+  height: 280px;
+  margin-top: 1.2rem;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Hover annotation */
+.ann {
+  position: absolute;
+  top: 1.2rem; right: 1.2rem;
+  background: #fff;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  padding: .7rem 1rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .5rem;
+  color: var(--txt-2);
+  line-height: 1.9;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .22s;
+  box-shadow: var(--shadow);
+  z-index: 5;
+}
+.ann.show { opacity: 1; }
+.ann .av  { color: var(--acc); font-weight: 700; }
+
+/* Slider */
+.sl-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: .5rem 0 0;
+}
+.sl-row label {
+  font-size: .52rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+  white-space: nowrap;
+}
+input[type="range"] {
+  flex: 1;
+  -webkit-appearance: none;
+  height: 4px;
+  background: linear-gradient(90deg, var(--acc) var(--pct,0%), var(--border) var(--pct,0%));
+  outline: none;
+  border-radius: 4px;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1.1rem; height: 1.1rem;
+  background: var(--acc);
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px var(--acc);
+  cursor: pointer;
+}
+.sread {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .55rem;
+  font-weight: 700;
+  color: var(--acc);
+  min-width: 200px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ═══════════════════════════════════
+   EXPORT BAR
+═══════════════════════════════════ */
+.export-bar {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  padding-top: 1rem;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  margin-top: 1.4rem;
+}
+.export-bar span {
+  font-size: .52rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--txt-3);
+}
+.gbtn {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  color: var(--txt-2);
+  padding: .45rem 1.1rem;
+  font-family: 'Inter', sans-serif;
+  font-size: .5rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all .18s;
+}
+.gbtn:hover         { border-color: var(--acc); color: var(--acc); background: var(--acc-light); }
+.gbtn.g-png         { border-color: rgba(26,107,60,.4); color: var(--ok); }
+.gbtn.g-png:hover   { background: rgba(26,107,60,.07); }
+.gbtn.g-csv         { border-color: rgba(26,79,207,.4); color: var(--acc); }
+.gbtn.g-csv:hover   { background: var(--acc-light); }
+
+/* ═══════════════════════════════════
+   PAGE FOOTER
+═══════════════════════════════════ */
+.page-footer {
+  background: var(--txt);
+  color: rgba(255,255,255,.4);
+  text-align: center;
+  padding: 1.2rem 2rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .48rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.page-footer strong { color: rgba(255,255,255,.7); }
+
+/* Hidden export canvas */
+#export-canvas { display: none; }
+#color-picker  { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<!-- ══════════ PAGE HEADER ══════════ -->
+<div class="page-header">
+  <h1>⚙&ensp;Forging Force Calculator</h1>
+  <div class="sub">Slab Method &nbsp;·&nbsp; Cylindrical Specimen &nbsp;·&nbsp; Power Law Hardening &nbsp;·&nbsp; Constant Friction Factor m</div>
+</div>
+<div class="acc-bar"></div>
+
+<div class="col">
+
+  <!-- ╔══ STEP 1 — CASE IDENTITY ══╗ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="step-num">1</div>
+      <h2>Case Identity</h2>
+      <span class="desc">Label this prediction case and choose a colour for the chart</span>
+    </div>
+    <div class="card-body">
+      <div class="identity-row">
+        <input type="text" class="name-input" id="caseName" value="Case 1" placeholder="Enter a case label…">
+        <div class="color-btn" id="colorBtn" title="Pick colour" onclick="openColorPicker()" style="background:#1a4fcf;"></div>
+        <input type="color" id="color-picker" value="#1a4fcf" onchange="onColorChange(this.value)">
+      </div>
+    </div>
+  </div>
+
+  <!-- ╔══ STEP 2 — SPECIMEN DIMENSIONS ══╗ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="step-num">2</div>
+      <h2>Specimen Dimensions</h2>
+      <span class="desc">Initial and final geometry of the cylindrical billet</span>
+    </div>
+    <div class="card-body">
+      <div class="param-grid">
+        <div class="field">
+          <label>Initial Height <em>h₀</em></label>
+          <div class="iw"><input type="number" id="h0" value="30" min="0.1" step="0.1"><div class="ut">mm</div></div>
+        </div>
+        <div class="field">
+          <label>Initial Diameter <em>D₀</em></label>
+          <div class="iw"><input type="number" id="d0" value="20" min="0.1" step="0.1"><div class="ut">mm</div></div>
+        </div>
+        <div class="field">
+          <label>Final Height <em>h_f</em></label>
+          <div class="iw"><input type="number" id="hf" value="15" min="0.1" step="0.1"><div class="ut">mm</div></div>
+        </div>
+        <div class="field">
+          <label>Initial Radius <em>R₀</em></label>
+          <div class="iw"><input type="text" id="r0disp" readonly placeholder="auto"><div class="ut">mm</div></div>
+        </div>
+        <div class="field">
+          <label>Volume (conserved)</label>
+          <div class="iw"><input type="text" id="vdisp" readonly><div class="ut">mm³</div></div>
+        </div>
+        <div class="field">
+          <label>Height Reduction</label>
+          <div class="iw"><input type="text" id="reddisp" readonly placeholder="auto"><div class="ut">%</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ╔══ STEP 3 — MATERIAL PARAMETERS ══╗ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="step-num">3</div>
+      <h2>Material Parameters</h2>
+      <span class="desc">Power-law flow stress model &nbsp;σ_f = K · εⁿ &nbsp;and friction condition</span>
+    </div>
+    <div class="card-body">
+      <div class="param-grid two-col" style="max-width:660px;">
+        <div class="field">
+          <label>Strength Coefficient <em>K</em></label>
+          <div class="iw"><input type="number" id="K" value="500" min="1" step="1"><div class="ut">MPa</div></div>
+        </div>
+        <div class="field">
+          <label>Strain Hardening Exponent <em>n</em></label>
+          <div class="iw"><input type="number" id="ne" value="0.2" min="0" max="1" step="0.01"><div class="ut">—</div></div>
+        </div>
+        <div class="field">
+          <label>Friction Factor <em>m</em> &nbsp;(constant shear)</label>
+          <div class="iw"><input type="number" id="mv" value="0.2" min="0" max="1" step="0.01"><div class="ut">0 – 1</div></div>
+        </div>
+        <div class="field">
+          <label>Flow Stress at Final Stroke (preview)</label>
+          <div class="iw"><input type="text" id="sfpreview" readonly placeholder="press Add Case"><div class="ut">MPa</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ╔══ STEP 4 — GOVERNING EQUATIONS ══╗ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="step-num">4</div>
+      <h2>Governing Equations</h2>
+      <span class="desc">Slab method reference — used for every point on the force–stroke curve</span>
+    </div>
+    <div class="card-body">
+      <div class="eq-grid">
+        <div class="eq-block">
+          <div class="eq-title">Strain &amp; Flow Stress</div>
+          <div class="eq-body">
+            <b>ε</b> = ln( h₀ / h )<br>
+            <b>σ_f</b> = K · ε<sup>n</sup>
+          </div>
+        </div>
+        <div class="eq-block">
+          <div class="eq-title">Volume Conservation</div>
+          <div class="eq-body">
+            <b>R(h)</b> = R₀ · √( h₀ / h )<br>
+            π R₀² h₀ = π R² h = const.
+          </div>
+        </div>
+        <div class="eq-block">
+          <div class="eq-title">Pressure Distribution</div>
+          <div class="eq-body">
+            <b>p(r)</b> = σ_f · [ 1 + 2m(R − r) / (√3 · h) ]<br>
+            τ = m · σ_f / √3  (shear friction)
+          </div>
+        </div>
+        <div class="eq-block">
+          <div class="eq-title">Average Pressure &amp; Force</div>
+          <div class="eq-body">
+            <b>p̄</b> = σ_f · [ 1 + 2mR / (3√3 · h) ]<br>
+            <b>F</b> = p̄ · π · R²
+          </div>
+        </div>
+        <div class="eq-note">
+          Assumption: incompressible material, barrelling neglected, homogeneous deformation.<br>
+          Friction model: constant shear stress τ = m σ_f /√3 at die–workpiece interface.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD CASE BUTTON -->
+  <div class="add-btn-wrap">
+    <button class="add-btn" onclick="addCase()">+ Add Case &amp; Calculate</button>
+  </div>
+
+  <!-- ╔══ STEP 5 — CASE LIST ══╗ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="step-num">5</div>
+      <h2>Prediction Cases &ensp;<span id="case-count" style="color:var(--acc);font-weight:800;">0</span></h2>
+      <span class="desc">Click ◎ Inspect to set the active case for the pressure plot and slider</span>
+    </div>
+    <div class="card-body">
+      <div class="case-list" id="caseList">
+        <div class="no-cases">No cases yet — fill the parameters above and press <strong>Add Case &amp; Calculate</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ╔══ STEP 6 — RESULTS SUMMARY ══╗ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="step-num">6</div>
+      <h2>Results Summary</h2>
+      <span class="desc">Values at the final forging stroke for each case</span>
+    </div>
+    <div class="card-body" style="padding:0;">
+      <div class="tbl-wrap" id="sumWrap">
+        <div class="no-cases" style="margin:1.8rem;">No results yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ╔══ STEP 7 — FORCE–STROKE CHART ══╗ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="step-num">7</div>
+      <h2>Force – Stroke Curve &ensp;<span id="case-count-c" style="color:var(--acc);font-weight:700;font-size:.62rem;"></span></h2>
+      <span class="desc">All cases overlaid — hover over the chart to inspect</span>
+    </div>
+    <div class="card-body">
+      <div class="chart-controls">
+        <div class="chart-label" id="chart-y-label">Forging Force (kN) vs Stroke (mm)</div>
+        <div class="ctrl-row">
+          <button class="ctrl on" id="btn-f" onclick="mode('f')">Force (kN)</button>
+          <button class="ctrl"    id="btn-p" onclick="mode('p')">Avg. Pressure</button>
+          <button class="ctrl"    id="btn-s" onclick="mode('s')">Flow Stress</button>
+        </div>
+      </div>
+
+      <div class="cbox" id="mainBox">
+        <canvas id="mainC"></canvas>
+        <div class="ann" id="ann">
+          Stroke: <span class="av" id="a-sk">—</span><br>
+          F: <span class="av" id="a-f">—</span> kN<br>
+          σ_f: <span class="av" id="a-s">—</span> MPa<br>
+          p̄: <span class="av" id="a-p">—</span> MPa
+        </div>
+      </div>
+
+      <div class="sl-row" style="margin-top:1.2rem;">
+        <label>Stroke Inspector</label>
+        <input type="range" id="sl" min="0" max="100" value="100" step="1"
+               oninput="onSlide(this.value)" style="--pct:100%">
+        <div class="sread" id="sread">—</div>
+      </div>
+
+      <div class="export-bar">
+        <span>Export combined chart:</span>
+        <button class="gbtn g-png" onclick="exportAllPNG()">↓ PNG — All Cases</button>
+        <button class="gbtn g-csv" onclick="exportAllCSV()">↓ CSV — All Cases</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ╔══ STEP 8 — PRESSURE DISTRIBUTION ══╗ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="step-num">8</div>
+      <h2>Radial Pressure Distribution &nbsp;p(r)</h2>
+      <span class="desc" id="plbl">@ final stroke — active case</span>
+    </div>
+    <div class="card-body">
+      <div class="pbox"><canvas id="pressC"></canvas></div>
+    </div>
+  </div>
+
+</div><!-- .col -->
+
+<!-- ══════════ PAGE FOOTER ══════════ -->
+<div class="page-footer">
+  <strong>Forging Force Calculator</strong> &nbsp;·&nbsp;
+  Slab Method &nbsp;·&nbsp; Power Law σ_f = Kεⁿ &nbsp;·&nbsp; Constant Friction Factor m
+</div>
+
+<canvas id="export-canvas"></canvas>
+
+<script>
+/* ═══════════════════════════════════════════════
+   COLOUR PALETTE
+═══════════════════════════════════════════════ */
+const PALETTE = [
+  '#1a4fcf','#c0392b','#1a6b3c','#7d3c98',
+  '#b7770d','#0e6655','#1a5276','#884ea0',
+];
+let pidx = 0, currentColor = PALETTE[0];
+function nextColor() { return PALETTE[(pidx++) % PALETTE.length]; }
+function openColorPicker() { document.getElementById('color-picker').click(); }
+function onColorChange(v) {
+  currentColor = v;
+  document.getElementById('colorBtn').style.background = v;
+}
+
+/* ═══════════════════════════════════════════════
+   CHART THEME (light)
+═══════════════════════════════════════════════ */
+const CG   = 'rgba(0,0,0,.07)';
+const CT   = '#6b7490';
+const CFNT = { family: "'JetBrains Mono', monospace" };
+
+function cScales(xLbl, yLbl) {
+  return {
+    x: { type:'linear',
+         title:{ display:true, text:xLbl, color:CT, font:{...CFNT,size:14} },
+         grid:{ color:CG },
+         ticks:{ color:CT, font:{...CFNT,size:12}, maxTicksLimit:10 } },
+    y: { title:{ display:true, text:yLbl, color:CT, font:{...CFNT,size:14} },
+         grid:{ color:CG },
+         ticks:{ color:CT, font:{...CFNT,size:12} } },
+  };
+}
+function cTip(bc) {
+  return {
+    backgroundColor:'#fff', borderColor:bc, borderWidth:2,
+    titleColor:'#3a4255', bodyColor:bc,
+    titleFont:{...CFNT,size:13}, bodyFont:{...CFNT,size:14}, padding:12,
+  };
+}
+
+/* ═══════════════════════════════════════════════
+   PHYSICS
+═══════════════════════════════════════════════ */
+function forgingCurve(h0, d0, hf, K, n, m, N=300) {
+  const R0 = d0/2, V = Math.PI*R0*R0*h0;
+  const pts = [];
+  for (let i = 0; i <= N; i++) {
+    const h  = h0 - (h0-hf)*(i/N);
+    const st = h0 - h;
+    const ep = Math.log(h0/h);
+    const sf = ep > 0 ? K*Math.pow(ep,n) : 0;
+    const R  = R0*Math.sqrt(h0/h);
+    const pa = sf*(1+(2*m*R)/(3*Math.sqrt(3)*h));
+    const F  = pa*Math.PI*R*R/1000;
+    pts.push({h,stroke:st,eps:ep,sigma_f:sf,R,D:2*R,p_avg:pa,F_kN:F});
+  }
+  return {V,pts};
+}
+function pressDist(sf, R, h, m, N=120) {
+  return Array.from({length:N+1},(_,i)=>{
+    const r = R*(i/N);
+    return {r, p: sf*(1+(2*m*(R-r))/(Math.sqrt(3)*h))};
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════ */
+const cases = [];
+let caseId = 0, chartMode = 'f';
+let mainChart = null, presChart = null, activeCaseIdx = 0;
+
+/* ═══════════════════════════════════════════════
+   LIVE PREVIEW
+═══════════════════════════════════════════════ */
+function updatePreviews() {
+  const h0 = +document.getElementById('h0').value;
+  const d0 = +document.getElementById('d0').value;
+  const hf = +document.getElementById('hf').value;
+  const K  = +document.getElementById('K').value;
+  const n  = +document.getElementById('ne').value;
+  if (h0>0&&d0>0) {
+    document.getElementById('vdisp').value   = (Math.PI*(d0/2)**2*h0).toFixed(1);
+    document.getElementById('r0disp').value  = (d0/2).toFixed(1);
+  }
+  if (h0>0&&hf>0&&hf<h0) {
+    document.getElementById('reddisp').value = ((h0-hf)/h0*100).toFixed(1);
+    const ep = Math.log(h0/hf);
+    document.getElementById('sfpreview').value = (K*Math.pow(ep,n)).toFixed(1);
+  } else {
+    document.getElementById('reddisp').value  = '';
+    document.getElementById('sfpreview').value = '';
+  }
+}
+['h0','d0','hf','K','ne','mv'].forEach(id =>
+  document.getElementById(id).addEventListener('input', updatePreviews));
+
+/* ═══════════════════════════════════════════════
+   ADD CASE
+═══════════════════════════════════════════════ */
+function addCase() {
+  const h0 = +document.getElementById('h0').value;
+  const d0 = +document.getElementById('d0').value;
+  const hf = +document.getElementById('hf').value;
+  const K  = +document.getElementById('K').value;
+  const n  = +document.getElementById('ne').value;
+  const m  = +document.getElementById('mv').value;
+  const label = document.getElementById('caseName').value.trim() || `Case ${caseId+1}`;
+  if (hf >= h0) { alert('Final height must be less than initial height.'); return; }
+  const color = currentColor;
+  const data  = forgingCurve(h0,d0,hf,K,n,m);
+  cases.push({id:++caseId,label,color,params:{h0,d0,hf,K,n,m},data});
+  activeCaseIdx = cases.length-1;
+  currentColor  = nextColor();
+  document.getElementById('colorBtn').style.background = currentColor;
+  document.getElementById('color-picker').value = currentColor;
+  document.getElementById('caseName').value = `Case ${caseId+1}`;
+  refreshCaseList(); refreshSummary(); buildMain(); initSlider();
+  buildPressure(cases[activeCaseIdx].data.pts.at(-1), cases[activeCaseIdx].params.m, cases[activeCaseIdx].color);
+  const last = data.pts.at(-1);
+  document.getElementById('sfpreview').value = last.sigma_f.toFixed(1);
+}
+
+/* ═══════════════════════════════════════════════
+   CASE LIST
+═══════════════════════════════════════════════ */
+function refreshCaseList() {
+  const el = document.getElementById('caseList');
+  const n  = cases.length;
+  document.getElementById('case-count').textContent   = n;
+  document.getElementById('case-count-c').textContent = n ? `(${n} case${n>1?'s':''})` : '';
+  if (!n) { el.innerHTML = '<div class="no-cases">No cases yet</div>'; return; }
+  el.innerHTML = cases.map((c,i) => `
+    <div class="citem${i===activeCaseIdx?' active-case':''}">
+      <div class="cb" style="background:${c.color};"></div>
+      <div class="citem-info">
+        <div class="cn">${c.label}</div>
+        <div class="cv">h₀=${c.params.h0} mm &nbsp;·&nbsp; D₀=${c.params.d0} mm &nbsp;·&nbsp; h_f=${c.params.hf} mm &nbsp;·&nbsp; K=${c.params.K} MPa &nbsp;·&nbsp; n=${c.params.n} &nbsp;·&nbsp; m=${c.params.m}</div>
+      </div>
+      <div class="citem-btns">
+        <button class="cbtn"  onclick="setActive(${i})">◎ Inspect</button>
+        <button class="cbtn e-png" onclick="exportCasePNG(${i})">↓ PNG</button>
+        <button class="cbtn e-csv" onclick="exportCaseCSV(${i})">↓ CSV</button>
+        <button class="cbtn del"   onclick="deleteCase(${i})">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+function setActive(idx) {
+  activeCaseIdx = idx;
+  refreshCaseList(); initSlider();
+  const c = cases[idx];
+  buildPressure(c.data.pts.at(-1), c.params.m, c.color);
+  setPressLabel(c.data.pts.at(-1), c.label);
+}
+
+function deleteCase(idx) {
+  cases.splice(idx,1);
+  if (activeCaseIdx >= cases.length) activeCaseIdx = Math.max(0,cases.length-1);
+  refreshCaseList(); refreshSummary(); buildMain();
+  if (cases.length > 0) {
+    initSlider();
+    buildPressure(cases[activeCaseIdx].data.pts.at(-1), cases[activeCaseIdx].params.m, cases[activeCaseIdx].color);
+  } else { if (presChart) { presChart.destroy(); presChart = null; } }
+}
+
+/* ═══════════════════════════════════════════════
+   SUMMARY TABLE
+═══════════════════════════════════════════════ */
+function refreshSummary() {
+  const wrap = document.getElementById('sumWrap');
+  if (!cases.length) { wrap.innerHTML = '<div class="no-cases" style="margin:1.8rem;">No results yet.</div>'; return; }
+  const rows = cases.map(c => {
+    const l = c.data.pts.at(-1);
+    return `<tr>
+      <td><span style="display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:${c.color};margin-right:.5rem;vertical-align:middle;"></span>${c.label}</td>
+      <td>${c.params.h0}</td><td>${c.params.d0}</td><td>${c.params.hf}</td>
+      <td>${c.params.K}</td><td>${c.params.n}</td><td>${c.params.m}</td>
+      <td>${l.eps.toFixed(4)}</td><td>${l.sigma_f.toFixed(1)}</td>
+      <td>${l.R.toFixed(2)}</td><td>${l.p_avg.toFixed(1)}</td>
+      <td class="hi">${l.F_kN.toFixed(1)}</td>
+    </tr>`;
+  }).join('');
+  wrap.innerHTML = `<table class="sumtable">
+    <thead><tr>
+      <th>Case</th><th>h₀</th><th>D₀</th><th>h_f</th>
+      <th>K</th><th>n</th><th>m</th>
+      <th>ε_f</th><th>σ_f (MPa)</th><th>R_f (mm)</th><th>p̄ (MPa)</th><th>F (kN)</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+/* ═══════════════════════════════════════════════
+   CHART — MAIN
+═══════════════════════════════════════════════ */
+const mLbl = { f:'Forging Force (kN)', p:'Avg. Die Pressure (MPa)', s:'Flow Stress σ_f (MPa)' };
+const mKey = { f:'F_kN', p:'p_avg', s:'sigma_f' };
+
+function buildMain() {
+  if (!cases.length) { if (mainChart) { mainChart.destroy(); mainChart = null; } return; }
+  const key = mKey[chartMode];
+  const ds  = cases.map(c => ({
+    label: c.label,
+    data:  c.data.pts.map(d => ({x:d.stroke,y:d[key]})),
+    borderColor: c.color,
+    backgroundColor: c.color+'18',
+    borderWidth: 2.5,
+    fill: false,
+    pointRadius: 0,
+    pointHoverRadius: 5,
+    pointHoverBackgroundColor: c.color,
+    tension: 0.3,
+  }));
+  const ctx = document.getElementById('mainC').getContext('2d');
+  if (mainChart) mainChart.destroy();
+  mainChart = new Chart(ctx, {
+    type:'line', data:{datasets:ds},
+    options:{
+      responsive:true, maintainAspectRatio:false, parsing:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{display:true,labels:{color:CT,font:{...CFNT,size:13},boxWidth:16,padding:20}},
+        tooltip:{...cTip(cases[0]?.color||'#1a4fcf'),
+          callbacks:{
+            title: i => `Stroke: ${parseFloat(i[0].raw.x).toFixed(3)} mm`,
+            label: i => `${i.dataset.label}: ${parseFloat(i.raw.y).toFixed(2)}`
+          }}
+      },
+      scales: cScales('Stroke  (mm)', mLbl[chartMode]),
+      onHover:(_,els)=>{
+        if (els.length&&cases.length) {
+          const d = cases[els[0].datasetIndex].data.pts[els[0].index];
+          document.getElementById('a-sk').textContent = d.stroke.toFixed(3)+' mm';
+          document.getElementById('a-f').textContent  = d.F_kN.toFixed(2);
+          document.getElementById('a-s').textContent  = d.sigma_f.toFixed(1);
+          document.getElementById('a-p').textContent  = d.p_avg.toFixed(1);
+          document.getElementById('ann').classList.add('show');
+          buildPressure(d, cases[els[0].datasetIndex].params.m, cases[els[0].datasetIndex].color);
+          setPressLabel(d, cases[els[0].datasetIndex].label);
+        } else document.getElementById('ann').classList.remove('show');
+      }
+    }
+  });
+  document.getElementById('chart-y-label').textContent = mLbl[chartMode]+' vs Stroke (mm)';
+}
+
+function mode(m) {
+  chartMode = m;
+  ['f','p','s'].forEach(k => document.getElementById('btn-'+k).classList.toggle('on',k===m));
+  buildMain();
+}
+
+/* ═══════════════════════════════════════════════
+   CHART — PRESSURE DIST
+═══════════════════════════════════════════════ */
+function buildPressure(d, m, lineColor) {
+  const col = lineColor||'#1a4fcf';
+  const pts = pressDist(d.sigma_f, d.R, d.h, m);
+  const ctx = document.getElementById('pressC').getContext('2d');
+  if (presChart) presChart.destroy();
+  presChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels:pts.map(p=>p.r.toFixed(2)),
+      datasets:[
+        {label:'p(r)',      data:pts.map(p=>p.p),        borderColor:col,      backgroundColor:col+'14',      borderWidth:2.5, fill:true,  pointRadius:0, tension:.1},
+        {label:'σ_f',       data:pts.map(()=>d.sigma_f), borderColor:'#c0392b',borderDash:[8,4],             borderWidth:2,   fill:false, pointRadius:0},
+        {label:'p̄ (avg)',   data:pts.map(()=>d.p_avg),   borderColor:'#1a6b3c',borderDash:[4,5],             borderWidth:2,   fill:false, pointRadius:0},
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{display:true,labels:{color:CT,font:{...CFNT,size:12},boxWidth:14,padding:16}},
+        tooltip:{...cTip(col),
+          callbacks:{
+            title:i=>`r = ${i[0].label} mm`,
+            label:i=>`${i.dataset.label}: ${parseFloat(i.raw).toFixed(2)} MPa`
+          }}
+      },
+      scales: cScales('Radial position  r  (mm)', 'Pressure  (MPa)')
+    }
+  });
+}
+
+function setPressLabel(d, name) {
+  document.getElementById('plbl').textContent =
+    `${name||''}  ·  stroke = ${d.stroke.toFixed(2)} mm  ·  R = ${d.R.toFixed(2)} mm  ·  h = ${d.h.toFixed(2)} mm`;
+}
+
+/* ═══════════════════════════════════════════════
+   SLIDER
+═══════════════════════════════════════════════ */
+function initSlider() {
+  if (!cases.length) return;
+  const c  = cases[activeCaseIdx];
+  const sl = document.getElementById('sl');
+  sl.max = c.data.pts.length-1; sl.value = c.data.pts.length-1;
+  setPct(100);
+  const last = c.data.pts.at(-1);
+  document.getElementById('sread').textContent =
+    `[${c.label}]  h = ${last.h.toFixed(2)} mm  ·  F = ${last.F_kN.toFixed(1)} kN`;
+}
+function onSlide(v) {
+  if (!cases.length) return;
+  const c = cases[activeCaseIdx], idx = parseInt(v), d = c.data.pts[idx];
+  setPct(idx/(c.data.pts.length-1)*100);
+  document.getElementById('sread').textContent =
+    `[${c.label}]  h = ${d.h.toFixed(2)} mm  ·  F = ${d.F_kN.toFixed(1)} kN  ·  ε = ${d.eps.toFixed(4)}`;
+  buildPressure(d, c.params.m, c.color);
+  setPressLabel(d, c.label);
+  document.getElementById('a-sk').textContent = d.stroke.toFixed(3)+' mm';
+  document.getElementById('a-f').textContent  = d.F_kN.toFixed(2);
+  document.getElementById('a-s').textContent  = d.sigma_f.toFixed(1);
+  document.getElementById('a-p').textContent  = d.p_avg.toFixed(1);
+  document.getElementById('ann').classList.add('show');
+}
+function setPct(p) {
+  document.getElementById('sl').style.setProperty('--pct', p.toFixed(1)+'%');
+}
+
+/* ═══════════════════════════════════════════════
+   EXPORT — per-case PNG
+═══════════════════════════════════════════════ */
+function exportCasePNG(idx) {
+  const c = cases[idx], W=1200, H=620;
+  const oc = document.getElementById('export-canvas');
+  oc.width=W; oc.height=H;
+  oc.style.cssText='display:block;position:fixed;top:-9999px;left:-9999px;';
+  const ctx = oc.getContext('2d');
+  ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#0d1117'; ctx.fillRect(0,0,W,64);
+  ctx.fillStyle=c.color; ctx.fillRect(0,62,W,4);
+  ctx.fillStyle='#fff';
+  ctx.font='bold 26px Inter,sans-serif';
+  ctx.fillText(`Force–Stroke Curve  ·  ${c.label}`,36,38);
+  ctx.font='13px "JetBrains Mono",monospace'; ctx.fillStyle='rgba(255,255,255,.5)';
+  ctx.fillText(`h₀=${c.params.h0}mm  D₀=${c.params.d0}mm  h_f=${c.params.hf}mm  K=${c.params.K}MPa  n=${c.params.n}  m=${c.params.m}`,36,56);
+  const td=document.createElement('div');
+  td.style.cssText='position:fixed;top:-9999px;left:-9999px;width:1120px;height:500px;';
+  document.body.appendChild(td);
+  const tc=document.createElement('canvas'); tc.width=1120; tc.height=500;
+  td.appendChild(tc);
+  const pts=c.data.pts;
+  const ci=new Chart(tc.getContext('2d'),{
+    type:'line',
+    data:{datasets:[
+      {label:'Force (kN)',        data:pts.map(d=>({x:d.stroke,y:d.F_kN})),    borderColor:c.color,  backgroundColor:c.color+'18', borderWidth:3, fill:true,  pointRadius:0,tension:.3},
+      {label:'Avg Pressure (MPa)',data:pts.map(d=>({x:d.stroke,y:d.p_avg})),   borderColor:'#c0392b',borderDash:[8,4],             borderWidth:2, fill:false, pointRadius:0,tension:.3},
+      {label:'Flow Stress (MPa)', data:pts.map(d=>({x:d.stroke,y:d.sigma_f})), borderColor:'#1a6b3c',borderDash:[4,5],             borderWidth:2, fill:false, pointRadius:0,tension:.3},
+    ]},
+    options:{responsive:false,animation:false,parsing:false,
+      plugins:{legend:{display:true,labels:{color:'#3a4255',font:{family:'JetBrains Mono',size:14},boxWidth:18}}},
+      scales:{
+        x:{type:'linear',title:{display:true,text:'Stroke (mm)',color:'#6b7490',font:{family:'JetBrains Mono',size:13}},grid:{color:'rgba(0,0,0,.07)'},ticks:{color:'#6b7490',font:{family:'JetBrains Mono',size:12}}},
+        y:{title:{display:true,text:'Force (kN) / Pressure (MPa)',color:'#6b7490',font:{family:'JetBrains Mono',size:13}},grid:{color:'rgba(0,0,0,.07)'},ticks:{color:'#6b7490',font:{family:'JetBrains Mono',size:12}}}
+      },backgroundColor:'#fff'}
+  });
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    ctx.drawImage(tc,40,72,1120,500);
+    const l=pts.at(-1);
+    ctx.fillStyle='#f5f7fa'; ctx.fillRect(0,H-50,W,50);
+    ctx.fillStyle=c.color; ctx.font='bold 15px "JetBrains Mono",monospace';
+    ctx.fillText(`F_max = ${l.F_kN.toFixed(1)} kN`,36,H-18);
+    ctx.fillStyle='#6b7490'; ctx.font='13px "JetBrains Mono",monospace';
+    ctx.fillText(`p̄ = ${l.p_avg.toFixed(1)} MPa  ·  σ_f = ${l.sigma_f.toFixed(1)} MPa  ·  ε = ${l.eps.toFixed(4)}  ·  R_f = ${l.R.toFixed(2)} mm`,260,H-18);
+    ci.destroy(); document.body.removeChild(td); oc.style.display='none';
+    const a=document.createElement('a');
+    a.download=`forging_${c.label.replace(/\s+/g,'_')}.png`;
+    a.href=oc.toDataURL('image/png'); a.click();
+  }));
+}
+
+/* ═══════════════════════════════════════════════
+   EXPORT — per-case CSV
+═══════════════════════════════════════════════ */
+function exportCaseCSV(idx) {
+  const c=cases[idx];
+  const hdr=`# Forging Force Calculator — Slab Method\n# Case: ${c.label}\n# h0=${c.params.h0}mm  D0=${c.params.d0}mm  hf=${c.params.hf}mm  K=${c.params.K}MPa  n=${c.params.n}  m=${c.params.m}\n`;
+  const cols='stroke_mm,height_mm,true_strain,flow_stress_MPa,radius_mm,avg_pressure_MPa,force_kN\n';
+  const rows=c.data.pts.map(d=>`${d.stroke.toFixed(4)},${d.h.toFixed(4)},${d.eps.toFixed(6)},${d.sigma_f.toFixed(4)},${d.R.toFixed(4)},${d.p_avg.toFixed(4)},${d.F_kN.toFixed(4)}`).join('\n');
+  const a=document.createElement('a');
+  a.download=`forging_${c.label.replace(/\s+/g,'_')}.csv`;
+  a.href=URL.createObjectURL(new Blob([hdr+cols+rows],{type:'text/csv'})); a.click();
+}
+
+function exportAllPNG() {
+  if (!mainChart) { alert('No cases to export.'); return; }
+  const a=document.createElement('a');
+  a.download=`forging_all_${chartMode}.png`;
+  a.href=mainChart.toBase64Image('image/png',1.0); a.click();
+}
+function exportAllCSV() {
+  if (!cases.length) { alert('No cases.'); return; }
+  let out='# Forging Force — All Cases\n';
+  cases.forEach(c=>{
+    out+=`\n# ===== ${c.label} =====\n# h0=${c.params.h0}mm D0=${c.params.d0}mm hf=${c.params.hf}mm K=${c.params.K}MPa n=${c.params.n} m=${c.params.m}\n`;
+    out+='stroke_mm,height_mm,true_strain,flow_stress_MPa,radius_mm,avg_pressure_MPa,force_kN\n';
+    out+=c.data.pts.map(d=>`${d.stroke.toFixed(4)},${d.h.toFixed(4)},${d.eps.toFixed(6)},${d.sigma_f.toFixed(4)},${d.R.toFixed(4)},${d.p_avg.toFixed(4)},${d.F_kN.toFixed(4)}`).join('\n')+'\n';
+  });
+  const a=document.createElement('a');
+  a.download='forging_all_cases.csv';
+  a.href=URL.createObjectURL(new Blob([out],{type:'text/csv'})); a.click();
+}
+
+/* ═══════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════ */
+window.addEventListener('DOMContentLoaded',()=>{
+  updatePreviews();
+  addCase();
+  document.getElementById('ne').value='0.3';
+  document.getElementById('mv').value='0.4';
+  document.getElementById('caseName').value='Case 2';
+  updatePreviews();
+});
+</script>
+</body>
+</html>
